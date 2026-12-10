@@ -1,9 +1,53 @@
 import 'package:flutter/material.dart';
 import '../database/database_helper.dart';
+import '../services/firebase_sync_service.dart';
 import '../theme/app_theme.dart';
+import 'suppliers_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
+
+  Future<void> _syncToCloud(BuildContext context) async {
+    try {
+      await FirebaseSyncService.instance.syncAllToCloud();
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Synced inventory, sales, and suppliers to Firebase!'),
+          backgroundColor: AppTheme.successGreen,
+        ),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Cloud sync failed (check Firebase setup): $e'),
+          backgroundColor: AppTheme.dangerRed,
+        ),
+      );
+    }
+  }
+
+  Future<void> _restoreFromCloud(BuildContext context) async {
+    try {
+      await FirebaseSyncService.instance.restoreFromCloud();
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Restored data from Firebase Cloud!'),
+          backgroundColor: AppTheme.successGreen,
+        ),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Restore failed (check Firebase setup): $e'),
+          backgroundColor: AppTheme.dangerRed,
+        ),
+      );
+    }
+  }
 
   Future<void> _loadSampleData(BuildContext context) async {
     await DatabaseHelper.instance.insertSampleData();
@@ -59,6 +103,33 @@ class SettingsScreen extends StatelessWidget {
           Card(
             child: Column(
               children: [
+                ListTile(
+                  leading: const Icon(Icons.local_shipping_outlined, color: AppTheme.accentCyan),
+                  title: const Text('Manage Suppliers'),
+                  subtitle: const Text('Add, edit, or remove product suppliers'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const SuppliersScreen()),
+                    );
+                  },
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.cloud_upload_outlined, color: AppTheme.accentCyan),
+                  title: const Text('Sync to Firebase Cloud'),
+                  subtitle: const Text('Backup products, sales, and suppliers to Firestore'),
+                  onTap: () => _syncToCloud(context),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.cloud_download_outlined, color: AppTheme.primaryBlue),
+                  title: const Text('Restore from Firebase Cloud'),
+                  subtitle: const Text('Download saved inventory from Firestore'),
+                  onTap: () => _restoreFromCloud(context),
+                ),
+                const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.dataset_outlined, color: AppTheme.accentCyan),
                   title: const Text('Load Sample Products'),

@@ -56,6 +56,62 @@ class _ProductsScreenState extends State<ProductsScreen> {
     await _loadProducts(_searchController.text);
   }
 
+  Future<void> _sellProduct(Product product) async {
+    if (product.quantity <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Out of stock! Restock before selling.'),
+          backgroundColor: AppTheme.dangerRed,
+        ),
+      );
+      return;
+    }
+
+    final qtyController = TextEditingController(text: '1');
+    final sold = await showDialog<int>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppTheme.cardColor,
+        title: Text('Sell ${product.productName}'),
+        content: TextField(
+          controller: qtyController,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(
+            labelText: 'Quantity Sold (Max: ${product.quantity})',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final qty = int.tryParse(qtyController.text.trim());
+              if (qty != null && qty > 0 && qty <= product.quantity) {
+                Navigator.pop(context, qty);
+              }
+            },
+            child: const Text('Record Sale'),
+          ),
+        ],
+      ),
+    );
+    qtyController.dispose();
+
+    if (sold != null) {
+      await DatabaseHelper.instance.recordSale(product, sold);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Sold $sold x ${product.productName}'),
+          backgroundColor: AppTheme.successGreen,
+        ),
+      );
+      await _loadProducts(_searchController.text);
+    }
+  }
+
   Future<void> _deleteProduct(Product product) async {
     final confirm = await showDialog<bool>(
       context: context,
@@ -231,6 +287,12 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                       ),
                                       Row(
                                         children: [
+                                          IconButton(
+                                            icon: const Icon(Icons.point_of_sale),
+                                            color: AppTheme.successGreen,
+                                            tooltip: 'Record Sale',
+                                            onPressed: () => _sellProduct(product),
+                                          ),
                                           IconButton(
                                             icon: const Icon(Icons.edit_outlined),
                                             color: AppTheme.primaryBlue,

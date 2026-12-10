@@ -2,6 +2,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import '../database/database_helper.dart';
 import '../models/product.dart';
+import '../models/sale.dart';
 import '../theme/app_theme.dart';
 
 class AnalyticsScreen extends StatefulWidget {
@@ -13,6 +14,7 @@ class AnalyticsScreen extends StatefulWidget {
 
 class _AnalyticsScreenState extends State<AnalyticsScreen> {
   List<Product> _products = [];
+  List<Sale> _sales = [];
   bool _isLoading = true;
 
   @override
@@ -24,9 +26,11 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   Future<void> _loadAnalytics() async {
     setState(() => _isLoading = true);
     final products = await DatabaseHelper.instance.getAllProducts();
+    final sales = await DatabaseHelper.instance.getAllSales();
     if (!mounted) return;
     setState(() {
       _products = products;
+      _sales = sales;
       _isLoading = false;
     });
   }
@@ -45,6 +49,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     final totalProducts = _products.length;
     final availableStock = _products.fold<int>(0, (sum, p) => sum + p.quantity);
     final lowStockCount = _products.where((p) => p.isLowStock).length;
+    final totalRevenue = _sales.fold<double>(0.0, (sum, s) => sum + s.totalPrice);
+    final totalUnitsSold = _sales.fold<int>(0, (sum, s) => sum + s.quantitySold);
     final categoryStock = _getCategoryStock();
     final categories = categoryStock.keys.toList();
 
@@ -199,6 +205,60 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                       ),
                     ),
                   ),
+                const SizedBox(height: 16),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Sales Analytics',
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceAround,
+                          children: [
+                            _MetricColumn(
+                              label: 'Total Revenue',
+                              value: '₹${totalRevenue.toStringAsFixed(0)}',
+                              valueColor: AppTheme.successGreen,
+                            ),
+                            _MetricColumn(
+                              label: 'Units Sold',
+                              value: '$totalUnitsSold',
+                              valueColor: AppTheme.accentCyan,
+                            ),
+                          ],
+                        ),
+                        if (_sales.isNotEmpty) ...[
+                          const Divider(height: 24),
+                          const Text(
+                            'Recent Sales',
+                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                          ),
+                          const SizedBox(height: 8),
+                          ..._sales.take(5).map(
+                            (sale) => ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: const Icon(
+                                Icons.receipt_long_outlined,
+                                color: AppTheme.successGreen,
+                              ),
+                              title: Text(sale.productName),
+                              subtitle: Text('Qty: ${sale.quantitySold}'),
+                              trailing: Text(
+                                '₹${sale.totalPrice.toStringAsFixed(2)}',
+                                style: const TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
               ],
             ),
     );

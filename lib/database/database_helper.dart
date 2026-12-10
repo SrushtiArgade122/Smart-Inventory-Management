@@ -1,6 +1,8 @@
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 import '../models/product.dart';
+import '../models/sale.dart';
+import '../models/supplier.dart';
 
 class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._init();
@@ -20,8 +22,9 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 1,
+      version: 2,
       onCreate: _createDB,
+      onUpgrade: _upgradeDB,
     );
   }
 
@@ -35,6 +38,35 @@ class DatabaseHelper {
         quantity INTEGER NOT NULL,
         minimumStock INTEGER NOT NULL,
         barcode TEXT NOT NULL
+      )
+    ''');
+    await _createSalesAndSuppliersTables(db);
+  }
+
+  Future<void> _upgradeDB(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      await _createSalesAndSuppliersTables(db);
+    }
+  }
+
+  Future<void> _createSalesAndSuppliersTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS sales (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        productId INTEGER NOT NULL,
+        productName TEXT NOT NULL,
+        quantitySold INTEGER NOT NULL,
+        totalPrice REAL NOT NULL,
+        soldAt TEXT NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS suppliers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        phone TEXT NOT NULL,
+        email TEXT NOT NULL,
+        category TEXT NOT NULL
       )
     ''');
   }
@@ -107,6 +139,58 @@ class DatabaseHelper {
   Future<void> clearAllProducts() async {
     final db = await database;
     await db.delete('products');
+  }
+
+  Future<void> recordSale(Product product, int quantitySold) async {
+    if (product.id == null || quantitySold <= 0 || quantitySold > product.quantity) {
+      return;
+    }
+    final db = await database;
+    final sale = Sale(
+      productId: product.id!,
+      productName: product.productName,
+      quantitySold: quantitySold,
+      totalPrice: product.price * quantitySold,
+      soldAt: DateTime.now().toIso8601String(),
+    );
+    await db.insert('sales', sale.toMap());
+    await updateQuantity(product.id!, product.quantity - quantitySold);
+  }
+
+  Future<List<Sale>> getAllSales() async {
+    final db = await database;
+    final maps = await db.query('sales', orderBy: 'id DESC');
+    return maps.map((map) => Sale.fromMap(map)).toList();
+  }
+
+  Future<int> insertSupplier(Supplier supplier) async {
+    final db = await database;
+    return await db.insert('suppliers', supplier.toMap());
+  }
+
+  Future<List<Supplier>> getAllSuppliers() async {
+    final db = await database;
+    final maps = await db.query('suppliers', orderBy: 'id DESC');
+    return maps.map((map) => Supplier.fromMap(map)).toList();
+  }
+
+  Future<int> updateSupplier(Supplier supplier) async {
+    final db = await database;
+    return await db.update(
+      'suppliers',
+      supplier.toMap(),
+      where: 'id = ?',
+      whereArgs: [supplier.id],
+    );
+  }
+
+  Future<int> deleteSupplier(int id) async {
+    final db = await database;
+    return await db.delete(
+      'suppliers',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
   }
 
   Future<void> insertSampleData() async {

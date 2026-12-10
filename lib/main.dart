@@ -1,3 +1,4 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'screens/analytics_screen.dart';
 import 'screens/dashboard_screen.dart';
@@ -6,8 +7,13 @@ import 'screens/scanner_screen.dart';
 import 'screens/settings_screen.dart';
 import 'theme/app_theme.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await Firebase.initializeApp();
+  } catch (_) {
+    // Firebase requires google-services.json; app continues offline with SQLite.
+  }
   runApp(const SmartInventoryApp());
 }
 
